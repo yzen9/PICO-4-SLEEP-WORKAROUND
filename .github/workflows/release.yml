@@ -1,0 +1,66 @@
+name: Release
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Validate release tag
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF -ne "refs/tags/v$version") {
+            throw "Select tag v$version to publish this version."
+          }
+
+      - name: install pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          run_install: false
+
+      - name: setup node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: install rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: rust cache
+        uses: swatinem/rust-cache@v2
+
+      - name: setup adb
+        run: .\scripts\setup_adb.ps1
+
+      - name: Run release checks
+        run: pnpm -C frontend lint && pnpm -C frontend format:check && cargo fmt --check && cargo clippy --locked -- -D warnings
+
+      - name: build and create release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Pico 4 Sleep Workaround ${{ github.ref_name }}'
+          releaseDraft: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          args: "--verbose"
+          projectPath: "./"
+          generateReleaseNotes: true
+
+      - name: list targets
+        if: failure()
+        run: |
+          Get-ChildItem -Recurse target

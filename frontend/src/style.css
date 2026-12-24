@@ -1,0 +1,172 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --brand: #7458c9;
+  --brand-hover: #6247b5;
+  --on-brand: #ffffff;
+  --app-bg: linear-gradient(165deg, #e9e7f1, #cbc8d8);
+  --app-card: rgb(255 255 255 / 0.5);
+  --app-sheet: rgb(240 238 247 / 0.86);
+  --app-text: #1d1b25;
+  --app-text-muted: #4f4b5e;
+  --app-border: rgb(255 255 255 / 0.75);
+  --charcoal-brand: var(--brand);
+  --charcoal-brand-hover: var(--brand-hover);
+  --charcoal-brand-press: var(--brand-hover);
+}
+
+.dark {
+  --brand: #cdc0f4;
+  --brand-hover: #ded4fa;
+  --on-brand: #221d33;
+  --app-bg:
+    radial-gradient(120% 70% at 20% 0%, #8a8892, transparent 75%),
+    linear-gradient(175deg, #6f6d77, #33313d);
+  --app-card: rgb(255 255 255 / 0.09);
+  --app-sheet: rgb(62 60 72 / 0.88);
+  --app-text: #ffffff;
+  --app-text-muted: #d3cfdf;
+  --app-border: rgb(255 255 255 / 0.17);
+}
+
+.glass {
+  background: var(--app-card);
+  border: 1px solid var(--app-border);
+  backdrop-filter: blur(28px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 8px 24px rgb(0 0 0 / 0.16);
+}
+
+button.bg-brand,
+span.bg-brand,
+div.bg-brand {
+  color: var(--on-brand);
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--app-bg);
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif !important;
+  color: var(--app-text);
+  @apply transition-colors duration-200 select-none;
+}
+
+/* Charcoal 6 integration */
+:root.ch-token-v2,
+:root.ch-token-v2[data-theme] {
+  --charcoal-color-container-primary-default: var(--charcoal-brand);
+  --charcoal-color-container-primary-hover: var(--charcoal-brand-hover);
+  --charcoal-color-container-primary-press: var(--charcoal-brand-press);
+  --charcoal-color-text-on-primary-default: var(--on-brand);
+  --charcoal-color-text-on-primary-hover: var(--on-brand);
+  --charcoal-color-text-on-primary-press: var(--on-brand);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(205, 192, 244, 0.4),
+      inset 0 0 20px rgba(205, 192, 244, 0.2);
+  }
+  50% {
+    box-shadow:
+      0 0 0 12px rgba(205, 192, 244, 0),
+      inset 0 0 30px rgba(205, 192, 244, 0.4);
+  }
+}
+
+.animate-spin {
+  animation: spin 0.8s linear infinite;
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.3s ease-out;
+}
+
+.animate-glow {
+  animation: pulseGlow 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-glow,
+  .animate-fadeIn,
+  .animate-spin {
+    animation: none;
+  }
+
+  .animate-glow {
+    box-shadow: 0 0 0 4px rgba(205, 192, 244, 0.3);
+  }
+}
+
+/* Custom minimal scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--color-gray-300);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--color-gray-600);
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-gray-400);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-gray-500);
+}
+
+/* Firefox */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gray-300) transparent;
+}
+.dark .custom-scrollbar {
+  scrollbar-color: var(--color-gray-600) transparent;
+}
