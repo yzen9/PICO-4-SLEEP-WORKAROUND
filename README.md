@@ -1,38 +1,59 @@
 <h1>
   <img src="./icons/128x128.png" width="72" alt="Icon" valign="middle" />
-  pico4u-vr-sleep-workaround
+  Pico 4 Sleep Workaround
 </h1>
 
-pico4u-vr-sleep-workaround is a workaround tool designed to prevent the Pico 4 Ultra VR headset from going to sleep during development or specific use cases. It operates by periodically sending a keep-alive signal via ADB.
+A small Windows app that stops your PICO headset from going to sleep, by sending it a periodic wake signal over ADB.
 
-[日本語版（Japanese Version）はこちら](.github/README_ja.md)
+[日本語版（Japanese version）](.github/README_ja.md)
+
+## 📸 Screenshots
+
+| Choose a mode | Wireless setup | Ready | Running |
+| :---: | :---: | :---: | :---: |
+| <img src="./assets/screenshots/mode.png" width="200" alt="Connection mode selection" /> | <img src="./assets/screenshots/setup.png" width="200" alt="Wireless setup checklist" /> | <img src="./assets/screenshots/ready.png" width="200" alt="Ready to start" /> | <img src="./assets/screenshots/running.png" width="200" alt="Sleep prevention running" /> |
+
+| Settings | More options | Light theme |
+| :---: | :---: | :---: |
+| <img src="./assets/screenshots/settings.png" width="200" alt="Settings panel" /> | <img src="./assets/screenshots/settings-options.png" width="200" alt="Settings options" /> | <img src="./assets/screenshots/running-light.png" width="200" alt="Light theme" /> |
 
 ## 🌟 Features
 
-- **Keep-Alive Signal**: Prevents the headset from entering sleep mode by sending the `keyevent 224` (wake up) command at a configurable interval (default: 3 seconds).
-- **Connection Modes**: Supports both Wired (USB) and Wireless (TCP/IP) ADB connections.
-- **Device Validation**: Automatically detects the connected device and verifies it is a PICO headset (manufacturer or model).
-- **Auto-Dimming**: Optionally dims the headset's screen brightness to the lowest level (`1`) after a configurable delay (in hours) to prevent screen burn-in and save power.
-- **Multi-language Support**: User Interface is available in English and Japanese.
+- **All PICO headsets**: the connected device is checked before anything is sent to it.
+- **Keep-alive signal**: sends a wake signal every 10 seconds by default (configurable from 1 to 3600).
+- **USB or Wi-Fi**: guided wireless setup, automatic reconnection, and recovery through a USB cable.
+- **Settings restored**: the headset's screen timeout, stay-awake and brightness settings are put back when you stop.
+- **Auto-dim**: lowers the screen brightness to the minimum after 1 hour by default (0 to disable).
+- **Auto-stop**: stops after a chosen number of hours (off by default).
+- **Background mode**: closing the window keeps sleep prevention running in the tray (can be turned off).
+- **Auto-start**: optionally starts sleep prevention as soon as the app opens.
+- **Single instance**: launching the app again brings back the existing window.
+- **Liquid Glass design**: integrated title bar, dark, light and system themes.
+- **Languages**: English and Japanese.
 
-## 📸 Screenshot
+## 🔧 Prerequisites: enable USB debugging
 
-![UI](./assets/screenshot.png)
-
-## 🔧 Prerequisites: Enable USB Debugging
-
-Before using the tool, you must enable Developer Mode and USB Debugging on your Pico 4 Ultra:
-1. On your headset, go to **Settings > General > About**.
+1. On the headset, go to **Settings > General > About**.
 2. Click **Software Version** 7 times to enable Developer Mode.
-3. Go back to **Settings > Developer** and toggle **USB Debugging** to ON.
+3. Go to **Settings > Developer** and turn **USB Debugging** on.
 
-## 🚀 Setup & Usage
+## 🚀 Setup and usage
 
-1. Download the latest release for your platform (Windows `nsis` / `msi` installers are provided).
-2. Install and launch the application.
-3. Connect your Pico 4 Ultra via USB or Wi-Fi (if a USB debugging prompt appears in the headset, select "Allow").
-4. Select your connection mode and click **Start Keep Alive**.
+1. Install the app with the Windows installer (`nsis` or `msi`) from the latest release.
+2. Connect the headset to the PC with a USB cable and select **Allow** on the debugging prompt in the headset.
+3. Choose a connection mode:
+   - **Wired (USB)**: keep the cable plugged in.
+   - **Wireless (Wi-Fi)**: run **Wireless Setup**, then unplug the cable. The PC and headset must be on the same network.
+4. Press **START**.
 
-## 👨‍💻 For Developers
+> Wireless ADB is reset when the headset restarts. Plug the USB cable back in to re-enable it.
 
-For information on how to set up the development environment, build the app from source, and contribute to the project, please refer to the [CONTRIBUTING.md](./CONTRIBUTING.md) guide.
+To quit completely while background mode is on, right-click the tray icon and choose **Quit**.
+
+## 👨‍💻 For developers
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) to set up the development environment and build from source.
+
+## 📄 License
+
+[MIT](./LICENSE). Based on the original work by ryium.
