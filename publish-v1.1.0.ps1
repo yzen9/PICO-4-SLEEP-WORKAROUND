@@ -1,380 +1,198 @@
-﻿$ErrorActionPreference = "Stop"
+﻿# PICO 4 Sleep Workaround v1.1.0 - clean GitHub publisher (fixed)
+# Run from repository root, or pass -ProjectRoot.
+# Builds the app, keeps generated files out of Git, and uploads ONLY the NSIS EXE.
 
-# ============================================================
-# PICO 4 SLEEP WORKAROUND - RELEASE v1.1.0
-# Run this script from the repository root.
-# Requires: Git, Node.js, GitHub CLI (gh), and Windows installers.
-# ============================================================
-
-$version = "1.1.0"
-$tag = "v$version"
-$releaseName = "PICO 4 Sleep Workaround v$version"
-$repo = "yzen9/PICO-4-SLEEP-WORKAROUND"
-
-Write-Host "`n=== PICO 4 SLEEP WORKAROUND $tag ===" -ForegroundColor Cyan
-
-# ------------------------------------------------------------
-# 1. Check tools and repository
-# ------------------------------------------------------------
-Write-Host "`n[1/8] Checking environment..." -ForegroundColor Yellow
-
-foreach ($tool in @("git", "node", "gh")) {
-    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-        throw "Required command not found: $tool"
-    }
-}
-
-if (-not (Test-Path ".git")) {
-    throw "Run this script from the Git repository root."
-}
-if (-not (Test-Path ".\package.json")) {
-    throw "package.json not found in the current directory."
-}
-
-# ------------------------------------------------------------
-# 2. Synchronize project versions
-# ------------------------------------------------------------
-Write-Host "`n[2/8] Synchronizing project versions..." -ForegroundColor Yellow
-
-if (Test-Path ".\scripts\sync-version.mjs") {
-    node ".\scripts\sync-version.mjs"
-    if ($LASTEXITCODE -ne 0) {
-        throw "Version synchronization failed."
-    }
-} else {
-    $rootPackageVersion = (Get-Content ".\package.json" -Raw | ConvertFrom-Json).version
-    if ($rootPackageVersion -ne $version) {
-        throw "package.json is $rootPackageVersion, expected $version. No sync-version.mjs script was found."
-    }
-    Write-Host "Version already set to $version. Skipping synchronization." -ForegroundColor DarkYellow
-}
-
-# ------------------------------------------------------------
-# 3. Write complete release notes
-# ------------------------------------------------------------
-Write-Host "`n[3/8] Writing CHANGELOG.md..." -ForegroundColor Yellow
-
-@'
-# 🚀 PICO 4 SLEEP WORKAROUND V1.1.0 - DECEMBER 24, 2026
-
-```diff
-Added:
-+ Manual Wi-Fi connection with custom port support
-+ Warning when headset settings restoration fails
-+ Settings and numeric value validation
-+ Keyboard navigation and Escape key support for closing settings
-+ Support for offline ADB installation
-
-Updated:
-+ Optimized the anti-sleep engine and background tasks
-+ Reduced unnecessary ADB requests and checks
-+ Reduced JavaScript asset size by 11.7%
-+ Improved USB and Wi-Fi connection handling
-+ Improved settings backup and restoration
-+ Improved the user interface and English and Japanese translations
-+ Strengthened application security and permissions
-+ Optimized Windows builds and distribution
-+ Complete cleanup of the architecture and source code
-
-Fixed:
-+ Fixed an issue where screen brightness could remain stuck at minimum
-+ Fixed incorrect deletion of headset settings
-+ Fixed conflicts between manual and automatic shutdown
-+ Fixed incorrect headset selection when multiple PICO devices are connected
-+ Fixed commands being sent to reassigned IP addresses
-+ Fixed custom Wi-Fi ports being lost
-+ Fixed anti-sleep automatic startup issues
-+ Fixed the session duration counter resetting after restoration from the system tray
-+ Fixed settings backup errors
-+ Fixed incorrect or missing error messages
-+ Fixed ADB integration issues with newer Cargo versions
-
-Removed:
-- Removed test files and their dependencies
-- Removed unused system permissions
-- Removed dead code, duplicated code, and unnecessary comments
-- Removed outdated graphical assets and scripts
-- Removed unnecessary debugging files, caches, and build artifacts
-```
-
-## Updating
-
-1. Stop the anti-sleep feature.
-2. Completely exit the application from the system tray.
-3. Install **PICO 4 Sleep Workaround 1.1.0.exe** or **PICO 4 Sleep Workaround 1.1.0.msi**.
-4. Launch the application again.
-
-Existing settings are preserved. No ADB reinstallation or configuration migration is required.
-'@ | Set-Content -Path ".\CHANGELOG.md" -Encoding UTF8
-
-# ------------------------------------------------------------
-# 4. Verify version metadata
-# ------------------------------------------------------------
-Write-Host "`n[4/8] Verifying project versions..." -ForegroundColor Yellow
-
-$versionFiles = @(
-    ".\package.json",
-    ".\frontend\package.json",
-    ".\tauri.conf.json"
+[CmdletBinding()]
+param(
+    [string]$ProjectRoot = (Get-Location).Path,
+    [switch]$SkipBuild,
+    [switch]$PublishImmediately
 )
 
-foreach ($file in $versionFiles) {
-    if (-not (Test-Path $file)) {
-        throw "Expected version file not found: $file"
+$ErrorActionPreference = "Stop"
+$Tag = "v1.1.0"
+$Version = "1.1.0"
+$ReleaseAssetName = "Pico.4.Sleep.Workaround.1.1.0.exe"
+
+function Fail([string]$Message) {
+    Write-Host "`nERROR: $Message" -ForegroundColor Red
+    exit 1
+}
+function Require-Command([string]$Name) {
+    if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
+        Fail "Commande introuvable : $Name"
     }
 }
-
-$checks = [ordered]@{
-    "package.json" = (Get-Content ".\package.json" -Raw | ConvertFrom-Json).version
-    "frontend/package.json" = (Get-Content ".\frontend\package.json" -Raw | ConvertFrom-Json).version
-    "tauri.conf.json" = (Get-Content ".\tauri.conf.json" -Raw | ConvertFrom-Json).version
-}
-
-foreach ($entry in $checks.GetEnumerator()) {
-    Write-Host "$($entry.Key): $($entry.Value)"
-    if ($entry.Value -ne $version) {
-        throw "Version mismatch in $($entry.Key): expected $version, found $($entry.Value)."
-    }
-}
-
-# Check Cargo.toml at the repository root or in src-tauri.
-$cargoCandidates = @(".\Cargo.toml", ".\src-tauri\Cargo.toml") |
-    Where-Object { Test-Path $_ }
-
-$cargoChecked = $false
-
-foreach ($cargoFile in $cargoCandidates) {
-    $cargoText = Get-Content $cargoFile -Raw
-
-    if ($cargoText -match '(?ms)^\[package\]\s*(.*?)(?=^\[|\z)') {
-        $packageSection = $Matches[1]
-
-        if ($packageSection -match '(?m)^\s*version\s*=\s*"([^"]+)"') {
-            $cargoVersion = $Matches[1]
-            Write-Host "$cargoFile package version: $cargoVersion"
-
-            if ($cargoVersion -ne $version) {
-                throw "Version mismatch in $cargoFile`: expected $version, found $cargoVersion."
-            }
-
-            $cargoChecked = $true
-            break
-        }
-    }
-}
-
-if (-not $cargoChecked) {
-    Write-Host "Cargo package version was not verified automatically. Check Cargo.toml manually." -ForegroundColor DarkYellow
-}
-
-Write-Host "Version checks passed." -ForegroundColor Green
-
-# ------------------------------------------------------------
-# 5. Commit and push source
-# ------------------------------------------------------------
-Write-Host "`n[5/8] Committing and pushing source..." -ForegroundColor Yellow
-
-git add -A
-if ($LASTEXITCODE -ne 0) {
-    throw "git add failed."
-}
-
-git diff --cached --quiet
-$diffExitCode = $LASTEXITCODE
-
-if ($diffExitCode -eq 1) {
-    git commit -m "release: publish PICO 4 Sleep Workaround v$version"
+function Run([string]$File, [string[]]$Arguments) {
+    Write-Host "`n> $File $($Arguments -join ' ')" -ForegroundColor Cyan
+    & $File @Arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "git commit failed."
-    }
-} elseif ($diffExitCode -eq 0) {
-    Write-Host "No staged changes to commit." -ForegroundColor DarkYellow
-} else {
-    throw "Could not inspect staged changes."
-}
-
-git push origin main
-if ($LASTEXITCODE -ne 0) {
-    throw "git push origin main failed."
-}
-
-$headCommit = (git rev-parse HEAD).Trim()
-if ($LASTEXITCODE -ne 0 -or -not $headCommit) {
-    throw "Could not determine the current commit."
-}
-
-# ------------------------------------------------------------
-# 6. Ensure release tag points to current main commit
-# ------------------------------------------------------------
-Write-Host "`n[6/8] Checking release tag..." -ForegroundColor Yellow
-
-$remoteTagLine = git ls-remote origin "refs/tags/$tag"
-if ($LASTEXITCODE -ne 0) {
-    throw "Could not query remote tag."
-}
-
-$remoteTagCommit = $null
-if ($remoteTagLine) {
-    $remoteTagHash = ($remoteTagLine -split "\s+")[0]
-    # Annotated tags point to tag objects. Resolve the peeled commit.
-    $peeledLine = git ls-remote origin "refs/tags/$tag^{}"
-    if ($peeledLine) {
-        $remoteTagCommit = ($peeledLine -split "\s+")[0]
-    } else {
-        $remoteTagCommit = $remoteTagHash
+        Fail "La commande a échoué (code $LASTEXITCODE) : $File"
     }
 }
 
-if ($remoteTagCommit -eq $headCommit) {
-    Write-Host "Remote tag $tag already points to current HEAD. Keeping it." -ForegroundColor Green
-} else {
-    if ($remoteTagCommit) {
-        Write-Host "Remote tag $tag points to a different commit." -ForegroundColor DarkYellow
-        $confirm = Read-Host "Move the remote tag to current HEAD ($headCommit)? Type YES to continue"
-        if ($confirm -ne "YES") {
-            throw "Stopped. Remote tag was not changed."
-        }
+try {
+    $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
+    Set-Location $ProjectRoot
+
+    foreach ($cmd in @("git", "node", "pnpm", "gh")) { Require-Command $cmd }
+
+    if (-not (Test-Path ".git")) { Fail "Ce dossier n'est pas la racine d'un dépôt Git." }
+    foreach ($file in @("package.json", "Cargo.toml", "tauri.conf.json")) {
+        if (-not (Test-Path $file)) { Fail "Fichier requis introuvable : $file" }
+    }
+    Run "gh" @("auth", "status")
+
+    $rootPackage = Get-Content "package.json" -Raw | ConvertFrom-Json
+    if ($rootPackage.version -ne $Version) {
+        Fail "package.json indique '$($rootPackage.version)' au lieu de $Version."
     }
 
-    $localTagExists = git tag -l $tag
-    if ($localTagExists) {
-        git tag -d $tag
-        if ($LASTEXITCODE -ne 0) {
-            throw "Could not remove old local tag."
-        }
+    # Ignore generated artifacts. Existing local build folders are not deleted.
+    $ignoreEntries = @(
+        "node_modules/",
+        "frontend/node_modules/",
+        "target/",
+        "src-tauri/target/",
+        "dist/",
+        "build/",
+        "out/",
+        ".release-staging/",
+        "*.log",
+        "*.tmp",
+        ".DS_Store",
+        "Thumbs.db"
+    )
+    $gitignorePath = Join-Path $ProjectRoot ".gitignore"
+    $existingIgnore = if (Test-Path $gitignorePath) { Get-Content $gitignorePath } else { @() }
+    $newIgnore = @($existingIgnore)
+    foreach ($entry in $ignoreEntries) {
+        if ($newIgnore -notcontains $entry) { $newIgnore += $entry }
+    }
+    Set-Content -Path $gitignorePath -Value $newIgnore -Encoding utf8
+
+    # Exclude test/build artifacts from GitHub auto-generated source archives.
+    # This does not delete files from the repository or its history.
+    $attributeEntries = @(
+        "tests/ export-ignore",
+        "test/ export-ignore",
+        "**/tests/ export-ignore",
+        "**/test/ export-ignore",
+        "**/*.test.* export-ignore",
+        "**/*.spec.* export-ignore",
+        "**/__tests__/ export-ignore",
+        "target/ export-ignore",
+        "dist/ export-ignore",
+        "build/ export-ignore",
+        "node_modules/ export-ignore"
+    )
+    $attributesPath = Join-Path $ProjectRoot ".gitattributes"
+    $existingAttributes = if (Test-Path $attributesPath) { Get-Content $attributesPath } else { @() }
+    $newAttributes = @($existingAttributes)
+    foreach ($entry in $attributeEntries) {
+        if ($newAttributes -notcontains $entry) { $newAttributes += $entry }
+    }
+    Set-Content -Path $attributesPath -Value $newAttributes -Encoding utf8
+
+    if (-not $SkipBuild) {
+        Write-Host "`nCompilation Tauri de la version $Version..." -ForegroundColor Yellow
+        Run "pnpm" @("install", "--frozen-lockfile")
+        Run "pnpm" @("tauri", "build")
     }
 
-    git tag -a $tag -m "Release $releaseName"
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not create tag $tag."
+    # Tauri NSIS installer path. Do not select the raw app executable or MSI.
+    $nsisDir = Join-Path $ProjectRoot "target\release\bundle\nsis"
+    if (-not (Test-Path $nsisDir)) {
+        Fail "Dossier NSIS introuvable : $nsisDir"
     }
 
-    if ($remoteTagCommit) {
-        git push --force origin $tag
-    } else {
-        git push origin $tag
-    }
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not push tag $tag."
-    }
-}
-
-# ------------------------------------------------------------
-# 7. Find Windows installers in either common Tauri output path
-# ------------------------------------------------------------
-Write-Host "`n[7/8] Searching for Windows installers..." -ForegroundColor Yellow
-
-$bundleCandidates = @(
-    ".\target\release\bundle",
-    ".\src-tauri\target\release\bundle"
-)
-
-$bundlePath = $null
-foreach ($candidate in $bundleCandidates) {
-    if (Test-Path $candidate) {
-        $bundlePath = $candidate
-        break
-    }
-}
-
-# If neither standard path exists, search for a release bundle directory
-# beneath any target folder in this repository.
-if (-not $bundlePath) {
-    $foundBundle = Get-ChildItem -Path "." -Directory -Recurse -Filter "bundle" -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '\\target\\release\\bundle$' } |
+    $expectedInstaller = Get-ChildItem -LiteralPath $nsisDir -Filter "*.exe" -File |
+        Where-Object { $_.Name -match '1\.1\.0' -and $_.Name -match 'setup' } |
+        Sort-Object LastWriteTimeUtc -Descending |
         Select-Object -First 1
 
-    if ($foundBundle) {
-        $bundlePath = $foundBundle.FullName
+    if (-not $expectedInstaller) {
+        Fail "Installateur NSIS EXE version 1.1.0 introuvable. Aucun asset ne sera envoyé."
     }
-}
-
-if (-not $bundlePath) {
-    throw @"
-No Tauri release bundle directory was found.
-
-The script checked:
-  .\target\release\bundle
-  .\src-tauri\target\release\bundle
-
-Build the Windows installers first, then run this script again.
-For a typical Tauri project, the build command is:
-  npm run tauri build
-
-Check your package.json scripts if that command is not defined.
-"@
-}
-
-Write-Host "Using build folder: $bundlePath" -ForegroundColor Green
-
-$assets = @(
-    Get-ChildItem -Path $bundlePath -Recurse -File |
-    Where-Object {
-        $_.Extension -in @(".exe", ".msi") -and
-        $_.Name -match "PICO|Sleep|Workaround"
+    if ($expectedInstaller.Length -lt 1MB) {
+        Fail "L'installateur est anormalement petit ($($expectedInstaller.Length) octets)."
     }
-)
 
-# If filenames do not include the project name, accept all exe/msi files
-# in the detected bundle folder as a fallback.
-if ($assets.Count -eq 0) {
-    $assets = @(
-        Get-ChildItem -Path $bundlePath -Recurse -File |
-        Where-Object { $_.Extension -in @(".exe", ".msi") }
-    )
-}
+    # Stage outside the repository so it can never be picked up by git add -A.
+    $stagingDir = Join-Path $env:TEMP "Pico4SleepWorkaround-release-v1.1.0"
+    New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null
+    $releaseExe = Join-Path $stagingDir $ReleaseAssetName
+    Copy-Item -LiteralPath $expectedInstaller.FullName -Destination $releaseExe -Force
 
-if ($assets.Count -eq 0) {
-    throw "No .exe or .msi installers found in $bundlePath. Build the Windows installers first."
-}
+    Write-Host "`nInstallateur validé :" -ForegroundColor Green
+    Write-Host "  $($expectedInstaller.FullName)"
+    Write-Host "  Taille : $([math]::Round($expectedInstaller.Length / 1MB, 2)) MB"
+    Write-Host "  Asset : $ReleaseAssetName"
 
-$assets | Select-Object Name, Length, FullName | Format-Table -AutoSize
+    # Clean up the accidentally staged file from the previous script run, if present.
+    & git reset -- ".release-staging"
+    if ($LASTEXITCODE -ne 0) { Fail "Impossible de retirer l'ancien staging de l'index Git." }
+    & git rm -r --cached --ignore-unmatch ".release-staging"
+    if ($LASTEXITCODE -ne 0) { Fail "Impossible de retirer .release-staging de l'index Git." }
 
-# ------------------------------------------------------------
-# 8. Create or update GitHub Release and upload installers
-# ------------------------------------------------------------
-Write-Host "`n[8/8] Publishing GitHub Release..." -ForegroundColor Yellow
+    Run "git" @("add", "-A")
 
-gh release view $tag --repo $repo *> $null
-$releaseExists = ($LASTEXITCODE -eq 0)
+    $staged = @(& git diff --cached --name-only)
+    if ($LASTEXITCODE -ne 0) { Fail "Impossible de vérifier les changements Git." }
 
-$assetPaths = @($assets | ForEach-Object { $_.FullName })
+    $forbidden = @($staged | Where-Object {
+        $_ -match '(^|/)(target|node_modules|dist|build|\.release-staging)(/|$)' -or
+        $_ -match '\.(exe|msi|dll|pdb|obj|o|lib|a|log)$'
+    })
+    if ($forbidden.Count -gt 0) {
+        Write-Host ($forbidden -join "`n") -ForegroundColor Red
+        Fail "Des fichiers de build sont encore staged. Rien ne sera poussé."
+    }
 
-if ($releaseExists) {
-    gh release edit $tag --repo $repo --title $releaseName --notes-file ".\CHANGELOG.md"
+    if ($staged.Count -gt 0) {
+        Run "git" @("commit", "-m", "chore: prepare v$Version release")
+    } else {
+        Write-Host "Aucun changement source/configuration à committer."
+    }
+
+    $branch = (& git branch --show-current).Trim()
+    if (-not $branch) { Fail "Impossible de déterminer la branche Git courante." }
+    Run "git" @("push", "-u", "origin", $branch)
+
+    # Never force-move an existing tag automatically.
+    $tagCommit = (& git rev-parse "$Tag^{commit}" 2>$null)
     if ($LASTEXITCODE -ne 0) {
-        throw "Could not update existing GitHub Release."
+        Run "git" @("tag", "-a", $Tag, "-m", "PICO 4 Sleep Workaround $Version")
+        $tagCommit = (& git rev-parse "$Tag^{commit}").Trim()
+    } else {
+        $tagCommit = $tagCommit.Trim()
+    }
+    $headCommit = (& git rev-parse HEAD).Trim()
+    if ($tagCommit -ne $headCommit) {
+        Fail "Le tag $Tag ne pointe pas sur HEAD. Le script refuse de déplacer/forcer le tag automatiquement."
+    }
+    Run "git" @("push", "origin", $Tag)
+
+    & gh release view $Tag *> $null
+    $releaseExists = ($LASTEXITCODE -eq 0)
+    if (-not $releaseExists) {
+        Run "gh" @("release", "create", $Tag, "--title", "PICO 4 Sleep Workaround $Version", "--notes", "PICO 4 Sleep Workaround $Version", "--draft")
     }
 
-    $uploadArgs = @("release", "upload", $tag, "--repo", $repo, "--clobber") + $assetPaths
-    & gh @uploadArgs
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not upload release assets."
-    }
-} else {
-    $createArgs = @(
-        "release", "create", $tag,
-        "--repo", $repo,
-        "--title", $releaseName,
-        "--notes-file", ".\CHANGELOG.md"
-    ) + $assetPaths
+    # Upload exactly one asset: the versioned NSIS installer EXE.
+    Run "gh" @("release", "upload", $Tag, $releaseExe, "--clobber")
 
-    & gh @createArgs
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not create GitHub Release."
+    if ($PublishImmediately) {
+        Run "gh" @("release", "edit", $Tag, "--draft=false")
+    } else {
+        Write-Host "`nRelease mise à jour en brouillon. Après vérification, publie avec :" -ForegroundColor Yellow
+        Write-Host "gh release edit $Tag --draft=false" -ForegroundColor Cyan
     }
+
+    Write-Host "`nTerminé. Un seul asset a été uploadé : $ReleaseAssetName" -ForegroundColor Green
+    Write-Host "Aucun MSI, EXE intermédiaire ou fichier de build n'a été ajouté à la release."
 }
-
-Write-Host "`n============================================" -ForegroundColor Green
-Write-Host " RELEASE $tag PUBLISHED / UPDATED" -ForegroundColor Green
-Write-Host "============================================" -ForegroundColor Green
-Write-Host "Repository: $repo"
-Write-Host "Branch: main"
-Write-Host "Commit: $headCommit"
-Write-Host "Tag: $tag"
-Write-Host "Release: $releaseName"
-Write-Host "Installer assets: $($assets.Count)"
-Write-Host "============================================`n" -ForegroundColor Green
-
-gh release view $tag --repo $repo
+catch {
+    Write-Host "`nERREUR : $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
+}

@@ -1,0 +1,11 @@
+tests/ export-ignore
+test/ export-ignore
+**/tests/ export-ignore
+**/test/ export-ignore
+**/*.test.* export-ignore
+**/*.spec.* export-ignore
+**/__tests__/ export-ignore
+target/ export-ignore
+dist/ export-ignore
+build/ export-ignore
+node_modules/ export-ignore

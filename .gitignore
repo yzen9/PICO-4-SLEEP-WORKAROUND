@@ -16,3 +16,15 @@ node_modules
 .antigravitycli/
 .tools/
 mise.toml
+node_modules/
+frontend/node_modules/
+target/
+src-tauri/target/
+dist/
+build/
+out/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.release-staging/
