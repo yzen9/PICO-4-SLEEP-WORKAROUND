@@ -1,0 +1,49 @@
+{
+  "build": {
+    "beforeDevCommand": "node scripts/frontend.mjs dev",
+    "beforeBuildCommand": "node scripts/frontend.mjs build",
+    "frontendDist": "frontend/dist",
+    "devUrl": "http://localhost:5173"
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "externalBin": [
+      "bin/adb"
+    ],
+    "resources": {
+      "LICENSES/*": "LICENSES/",
+      "LICENSE": "",
+      "bin/*.dll": ""
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  },
+  "productName": "Pico 4 Sleep Workaround",
+  "version": "1.0.0",
+  "identifier": "com.tauri.pico4uvrsleepworkaround",
+  "plugins": {},
+  "app": {
+    "windows": [
+      {
+        "fullscreen": false,
+        "resizable": false,
+        "title": "Pico 4 Sleep Workaround",
+        "width": 400,
+        "height": 730,
+        "decorations": false
+      }
+    ],
+    "security": {
+      "freezePrototype": false,
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  }
+}

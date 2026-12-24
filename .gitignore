@@ -1,0 +1,18 @@
+# Ignore application binaries and configurations
+bin/
+pico4u_config.json
+
+/gen
+/target
+
+dist
+node_modules
+
+# IDE settings
+.idea
+.vscode
+
+# Local agent notes and package-manager bootstrap
+.antigravitycli/
+.tools/
+mise.toml
